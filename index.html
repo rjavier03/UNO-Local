@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UNO No Mercy Multiplayer</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+         :root {
+            --bg: #0b0c10;
+            --panel: #1f2833;
+            --accent: #66fcf1;
+            --uno-red: #ff4d4d;
+            --uno-blue: #007bff;
+            --uno-green: #28a745;
+            --uno-yellow: #ffc107;
+            --card-white: rgba(255, 255, 255, 0.9);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: radial-gradient(circle at top, #1f2438, #000000);
+            font-family: 'Fredoka', sans-serif;
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.92);
+            backdrop-filter: blur(15px);
+            z-index: 999;
+        }
+        
+        .panel {
+            width: 400px;
+            background: var(--panel);
+            border-radius: 28px;
+            padding: 40px;
+            box-shadow: 0 0 40px rgba(102, 252, 241, 0.15);
+            border: 1px solid rgba(102, 252, 241, 0.2);
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 56px;
+            color: var(--accent);
+            margin-bottom: 20px;
+            letter-spacing: -2px;
+        }
+        
+        input,
+        button {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            font-family: inherit;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+        
+        input {
+            background: #0b0c10;
+            color: white;
+            border: 1px solid #45a29e;
+        }
+        
+        button {
+            background: var(--accent);
+            color: #0b0c10;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        
+        button:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 20px var(--accent);
+        }
+        
+        button:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+        
+        #game {
+            display: none;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .topbar {
+            height: 60px;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .uno-card {
+            width: 100px;
+            height: 145px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: 800;
+            color: white;
+            border: 4px solid var(--card-white);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            pointer-events: none;
+        }
+        
+        .card-red {
+            background: linear-gradient(135deg, #ff416c, #ff4b2b);
+        }
+        
+        .card-blue {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+        }
+        
+        .card-green {
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+        }
+        
+        .card-yellow {
+            background: linear-gradient(135deg, #fcebb6, #f07030);
+            color: #222;
+        }
+        
+        .card-wild {
+            background: #111;
+            border-color: var(--accent);
+        }
+        
+        .center-table {
+            flex: 1;
+            position: relative;
+        }
+        
+        #discardPile {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(10px, -50%);
+            z-index: 5;
+        }
+        
+        #deck {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-110px, -50%);
+            cursor: pointer;
+            z-index: 10;
+        }
+        
+        .hand {
+            height: 220px;
+            background: rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 20px;
+        }
+        
+        .player-card {
+            margin-left: -35px;
+            transition: 0.3s;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        .player-card:hover {
+            transform: translateY(-30px) scale(1.05);
+            z-index: 100;
+        }
+        
+        #unoBtn {
+            position: absolute;
+            left: 30px;
+            bottom: 25px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: var(--uno-red);
+            border: 4px solid white;
+            color: white;
+            font-weight: 800;
+            cursor: pointer;
+            z-index: 200;
+        }
+        /* Smooth Flying Card Animation */
+        
+        .flying-card {
+            position: fixed;
+            z-index: 1000;
+            pointer-events: none;
+            transition: all 1.2s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        
+        .other-player {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            z-index: 20;
+        }
+        
+        .back-card {
+            width: 45px;
+            height: 65px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #ff416c, #3a7bd5, #38ef7d, #ffc107);
+            border: 2px solid white;
+            margin-left: -25px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="screen" id="menuScreen">
+        <div class="panel">
+            <h1>UNO</h1>
+            <input id="playerName" placeholder="Player Name" />
+            <button onclick="hostGame()">Host Session</button>
+            <div style="margin:10px 0;opacity:.3;">OR</div>
+            <input id="joinCode" placeholder="Enter Code" maxlength="6" style="text-align:center;letter-spacing:5px;" />
+            <button onclick="joinGame()" style="background:transparent;color:var(--accent);border:1px solid var(--accent);">Join Session</button>
+        </div>
+    </div>
+
+    <div class="screen" id="lobbyScreen" style="display:none">
+        <div class="panel">
+            <h1 style="font-size:30px;">LOBBY</h1>
+            <div id="roomCode" style="font-size:42px;color:var(--accent);margin:20px 0;font-weight:700;">------</div>
+            <div id="lobbyPlayers" style="margin-bottom:20px;border-top:1px solid #333;"></div>
+            <button id="startBtn" onclick="startGame()" style="display:none;">START GAME</button>
+            <p id="waitingText" style="color:#888; display:none;">Waiting for host to start...</p>
+        </div>
+    </div>
+
+    <div id="game">
+        <div class="topbar">
+            <div id="turnInfo" style="color:var(--accent);font-weight:700;text-transform:uppercase;">Waiting...</div>
+            <div id="activeColorDisplay" style="padding: 5px 15px; border-radius: 10px; font-weight: bold;"></div>
+            <div id="pendingInfo" style="color:var(--uno-red);font-weight:800;"></div>
+        </div>
+        <div class="center-table">
+            <div id="otherPlayers"></div>
+            <div id="deck" onclick="drawCard()">
+                <div class="uno-card card-wild">
+                    <div style="font-size:16px;">DRAW</div>
+                </div>
+            </div>
+            <div id="discardPile"></div>
+            <button id="unoBtn" onclick="pressUno()">UNO</button>
+        </div>
+        <div class="hand" id="playerHand"></div>
+    </div>
+
+    <div id="wildPicker" class="screen" style="display:none;z-index:2000;">
+        <div class="panel" style="width:300px;">
+            <h1>Choose Color</h1>
+            <button onclick="chooseWild('red')" style="background:#ff4d4d;color:white;">RED</button>
+            <button onclick="chooseWild('blue')" style="background:#007bff;color:white;">BLUE</button>
+            <button onclick="chooseWild('green')" style="background:#28a745;color:white;">GREEN</button>
+            <button onclick="chooseWild('yellow')" style="background:#ffc107;color:black;">YELLOW</button>
+        </div>
+    </div>
+
+    <audio id="unoSound" preload="auto">
+        <source src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" type="audio/ogg">
+    </audio>
+    <div id="unoToast" style="position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-120px);background:#ff4d4d;color:white;padding:18px 40px;border-radius:20px;font-size:24px;font-weight:800;z-index:5000;transition:.4s;pointer-events:none;">UNO!</div>
+
+    <script>
+        const COLORS = ['red', 'blue', 'green', 'yellow'];
+        const G = {
+            peer: null,
+            conns: [],
+            isHost: false,
+            myId: '',
+            players: [],
+            started: false,
+            currentTurn: 0,
+            direction: 1,
+            deck: [],
+            discard: [],
+            pendingDraw: 0,
+            activeColor: '',
+            unoCalled: {},
+            pendingWild: null,
+            lastTopCardId: ''
+        };
+
+        function hostGame() {
+            const code = Math.floor(100000 + Math.random() * 900000).toString();
+            G.isHost = true;
+            G.peer = new Peer(code);
+            G.peer.on('open', id => {
+                G.myId = id;
+                G.players.push({
+                    id,
+                    name: document.getElementById('playerName').value || 'Host',
+                    hand: []
+                });
+                showLobby(code);
+            });
+            G.peer.on('connection', conn => {
+                conn.on('open', () => {
+                    if (!G.players.find(p => p.id === conn.peer)) G.conns.push(conn);
+                });
+                conn.on('data', data => handleData(data, conn));
+            });
+        }
+
+        function joinGame() {
+            const code = document.getElementById('joinCode').value;
+            G.peer = new Peer();
+            G.peer.on('open', id => {
+                G.myId = id;
+                const conn = G.peer.connect(code);
+                conn.on('open', () => {
+                    G.conns = [conn];
+                    conn.send({
+                        type: 'join',
+                        name: document.getElementById('playerName').value || 'Guest'
+                    });
+                    showLobby(code);
+                });
+                conn.on('data', data => handleData(data));
+            });
+        }
+
+        function handleData(data, conn) {
+            if (data.type === 'unoToast') showUnoToast(data.name);
+            if (data.type === 'drawAnim') animateCard(document.getElementById('deck'), getTargetElement(data.targetId), 'draw');
+            if (data.type === 'dropAnim') animateCard(document.getElementById('deck'), document.getElementById('discardPile'), 'drop', data.cardData);
+
+            if (data.type === 'join' && G.isHost) {
+                G.players.push({
+                    id: conn.peer,
+                    name: data.name,
+                    hand: []
+                });
+                syncAll();
+            }
+            if (data.type === 'sync') {
+                G.players = data.players;
+                G.started = data.started;
+                G.discard = data.discard;
+                G.currentTurn = data.currentTurn;
+                G.pendingDraw = data.pendingDraw;
+                G.activeColor = data.activeColor;
+                G.unoCalled = data.unoCalled || {};
+
+                if (G.started) {
+                    document.getElementById('menuScreen').style.display = 'none';
+                    document.getElementById('lobbyScreen').style.display = 'none';
+                    document.getElementById('game').style.display = 'flex';
+                    renderGame();
+                } else updateLobbyUI();
+            }
+            if (G.isHost) {
+                if (data.type === 'play') hostPlay(data.index, data.id, data.wildColor);
+                if (data.type === 'draw') hostDraw(data.id);
+                if (data.type === 'uno') {
+                    G.unoCalled[data.id] = true;
+                    broadcastToast(`${data.name} called UNO!`);
+                    syncAll();
+                }
+                if (data.type === 'falseUno') hostDraw(data.id, true);
+            }
+        }
+
+        function getTargetElement(id) {
+            if (id === G.myId) return document.getElementById('playerHand');
+            return document.querySelector(`.other-player[data-id="${id}"]`);
+        }
+
+        function syncAll() {
+            if (!G.isHost) return;
+            const payload = {
+                type: 'sync',
+                players: G.players,
+                started: G.started,
+                discard: G.discard,
+                currentTurn: G.currentTurn,
+                pendingDraw: G.pendingDraw,
+                unoCalled: G.unoCalled,
+                activeColor: G.activeColor
+            };
+            G.conns.forEach(c => {
+                if (c.open) c.send(payload);
+            });
+            if (G.started) {
+                document.getElementById('lobbyScreen').style.display = 'none';
+                document.getElementById('game').style.display = 'flex';
+                renderGame();
+            }
+            updateLobbyUI();
+        }
+
+        function animateCard(startEl, endEl, type, cardData = null) {
+            if (!startEl || !endEl) return;
+            const startRect = startEl.getBoundingClientRect();
+            const endRect = endEl.getBoundingClientRect();
+
+            const card = document.createElement('div');
+            if (type === 'draw') {
+                card.className = 'uno-card back-card flying-card';
+            } else {
+                const color = cardData ? cardData.color : G.activeColor;
+                const val = cardData ? cardData.val : '';
+                card.className = `uno-card flying-card card-${color}`;
+                card.innerHTML = `<div>${val}</div>`;
+            }
+
+            card.style.left = startRect.left + 'px';
+            card.style.top = startRect.top + 'px';
+            document.body.appendChild(card);
+
+            setTimeout(() => {
+                card.style.left = (endRect.left + endRect.width / 2 - 50) + 'px';
+                card.style.top = (endRect.top + endRect.height / 2 - 72) + 'px';
+                card.style.transform = 'scale(0.4) rotate(360deg)';
+                card.style.opacity = '0.5';
+            }, 10);
+
+            setTimeout(() => card.remove(), 1250);
+        }
+
+        function startGame() {
+            if (!G.isHost) return;
+            G.started = true;
+            G.deck = createDeck();
+            G.players.forEach(p => {
+                p.hand = [];
+                for (let i = 0; i < 7; i++) p.hand.push(G.deck.pop());
+            });
+            const firstCard = G.deck.pop();
+            G.discard = [firstCard];
+            G.activeColor = firstCard.color === 'wild' ? 'red' : firstCard.color;
+
+            animateCard(document.getElementById('deck'), document.getElementById('discardPile'), 'drop', {
+                color: G.activeColor,
+                val: firstCard.val
+            });
+            G.conns.forEach(c => c.send({
+                type: 'dropAnim',
+                cardData: {
+                    color: G.activeColor,
+                    val: firstCard.val
+                }
+            }));
+
+            syncAll();
+        }
+
+        function hostDraw(id, isPenalty = false) {
+            const p = G.players.find(x => x.id === id);
+            const qty = isPenalty ? 2 : (G.pendingDraw > 0 ? G.pendingDraw : 1);
+
+            animateCard(document.getElementById('deck'), getTargetElement(id), 'draw');
+            G.conns.forEach(c => {
+                if (c.open) c.send({
+                    type: 'drawAnim',
+                    targetId: id
+                });
+            });
+
+            for (let i = 0; i < qty; i++) {
+                if (G.deck.length === 0) G.deck = createDeck();
+                p.hand.push(G.deck.pop());
+            }
+            G.pendingDraw = 0;
+            if (!isPenalty) G.currentTurn = (G.currentTurn + G.direction + G.players.length) % G.players.length;
+            syncAll();
+        }
+
+        function hostPlay(idx, id, wildColor) {
+            const p = G.players.find(x => x.id === id);
+            const card = p.hand.splice(idx, 1)[0];
+            G.discard.push(card);
+            G.activeColor = wildColor || card.color;
+
+            animateCard(document.getElementById('deck'), document.getElementById('discardPile'), 'drop', {
+                color: G.activeColor,
+                val: card.val
+            });
+            G.conns.forEach(c => c.send({
+                type: 'dropAnim',
+                cardData: {
+                    color: G.activeColor,
+                    val: card.val
+                }
+            }));
+
+            if (p.hand.length === 1 && !G.unoCalled[id]) {
+                p.hand.push(G.deck.pop(), G.deck.pop());
+                broadcastToast(`${p.name} forgot UNO! +2 Cards`);
+            }
+            G.unoCalled[id] = false;
+
+            if (card.val === '+2') G.pendingDraw += 2;
+            else if (card.val === '+4') G.pendingDraw += 4;
+            else if (card.val === 'Skip') G.currentTurn = (G.currentTurn + G.direction + G.players.length) % G.players.length;
+            else if (card.val === 'Rev') G.direction *= -1;
+
+            if (p.hand.length === 0) {
+                alert(`${p.name} Wins!`);
+                location.reload();
+                return;
+            }
+            G.currentTurn = (G.currentTurn + G.direction + G.players.length) % G.players.length;
+            syncAll();
+        }
+
+        function renderGame() {
+            const me = G.players.find(p => p.id === G.myId);
+            const others = G.players.filter(p => p.id !== G.myId);
+            const isMyTurn = G.players[G.currentTurn].id === G.myId;
+
+            document.getElementById('turnInfo').innerText = isMyTurn ? "★ Your Turn ★" : `${G.players[G.currentTurn].name}'s Turn`;
+            document.getElementById('pendingInfo').innerText = G.pendingDraw > 0 ? `+${G.pendingDraw} STACKED` : "";
+
+            const colorBox = document.getElementById('activeColorDisplay');
+            colorBox.innerText = G.activeColor.toUpperCase();
+            colorBox.style.background = `var(--uno-${G.activeColor})`;
+
+            const otherWrap = document.getElementById('otherPlayers');
+            otherWrap.innerHTML = '';
+            others.forEach((o, idx) => {
+                const div = document.createElement('div');
+                div.className = 'other-player';
+                div.dataset.id = o.id;
+                if (idx === 0) {
+                    div.style.top = '20px';
+                    div.style.left = '50%';
+                    div.style.transform = 'translateX(-50%)';
+                } else if (idx === 1) {
+                    div.style.right = '20px';
+                    div.style.top = '50%';
+                    div.style.transform = 'translateY(-50%)';
+                } else {
+                    div.style.left = '20px';
+                    div.style.top = '50%';
+                    div.style.transform = 'translateY(-50%)';
+                }
+                div.innerHTML = `<div style="background:rgba(0,0,0,.6);padding:4px 12px;border-radius:15px;font-size:14px;">${o.name}</div>
+                                 <div style="display:flex;">${Array(Math.min(o.hand.length, 5)).fill('<div class="back-card"></div>').join('')}</div>
+                                 <div style="font-size:12px;opacity:0.7;">${o.hand.length} Cards</div>`;
+                otherWrap.appendChild(div);
+            });
+
+            const handEl = document.getElementById('playerHand');
+            handEl.innerHTML = '';
+            me.hand.forEach((c, i) => {
+                const div = document.createElement('div');
+                div.className = 'player-card';
+                div.innerHTML = `<div class="uno-card card-${c.color}"><div>${c.val}</div></div>`;
+                div.onclick = () => playCard(i);
+                handEl.appendChild(div);
+            });
+
+            const top = G.discard[G.discard.length - 1];
+            const currentTopId = `${top.color}-${top.val}-${G.discard.length}`;
+            if (G.lastTopCardId !== currentTopId) {
+                document.getElementById('discardPile').innerHTML = `<div class="uno-card card-${G.activeColor}"><div>${top.val}</div></div>`;
+                G.lastTopCardId = currentTopId;
+            }
+        }
+
+        function createDeck() {
+            let d = [];
+            COLORS.forEach(color => {
+                for (let n = 0; n <= 9; n++) d.push({
+                    color,
+                    val: n
+                });
+                for (let i = 0; i < 2; i++) {
+                    d.push({
+                        color,
+                        val: 'Skip'
+                    });
+                    d.push({
+                        color,
+                        val: 'Rev'
+                    });
+                    d.push({
+                        color,
+                        val: '+2'
+                    });
+                }
+            });
+            for (let i = 0; i < 4; i++) {
+                d.push({
+                    color: 'wild',
+                    val: 'Wild'
+                });
+                d.push({
+                    color: 'wild',
+                    val: '+4'
+                });
+            }
+            return d.sort(() => Math.random() - 0.5);
+        }
+
+        function playCard(i) {
+            if (G.players[G.currentTurn].id !== G.myId) return;
+            const me = G.players.find(p => p.id === G.myId);
+            const card = me.hand[i];
+            const top = G.discard[G.discard.length - 1];
+
+            if (G.pendingDraw > 0) {
+                // Rule Logic:
+                // +2 can be countered by any +2 (diff colors ok) OR +4 of SAME color
+                if (top.val === '+2') {
+                    if (card.val === '+2') {
+                        sendPlay(i, null);
+                        return;
+                    }
+                    if (card.val === '+4' && card.color === G.activeColor) {
+                        sendPlay(i, null);
+                        return;
+                    }
+                }
+                // +4 can be countered by any +4 (diff colors ok) OR +2 of SAME color
+                if (top.val === '+4') {
+                    if (card.val === '+4') {
+                        sendPlay(i, null);
+                        return;
+                    }
+                    if (card.val === '+2' && card.color === G.activeColor) {
+                        sendPlay(i, null);
+                        return;
+                    }
+                }
+                return;
+            } else {
+                if (card.color !== 'wild' && card.color !== G.activeColor && card.val !== top.val) return;
+            }
+
+            if (card.color === 'wild') {
+                G.pendingWild = i;
+                document.getElementById('wildPicker').style.display = 'flex';
+            } else sendPlay(i, null);
+        }
+
+        function drawCard() {
+            if (G.players[G.currentTurn].id === G.myId) {
+                if (G.isHost) hostDraw(G.myId);
+                else G.conns[0].send({
+                    type: 'draw',
+                    id: G.myId
+                });
+            }
+        }
+
+        function chooseWild(color) {
+            document.getElementById('wildPicker').style.display = 'none';
+            sendPlay(G.pendingWild, color);
+            G.pendingWild = null;
+        }
+
+        function sendPlay(i, wildColor) {
+            if (G.isHost) hostPlay(i, G.myId, wildColor);
+            else G.conns[0].send({
+                type: 'play',
+                index: i,
+                id: G.myId,
+                wildColor
+            });
+        }
+
+        function pressUno() {
+            const me = G.players.find(p => p.id === G.myId);
+            if (me.hand.length >= 3) {
+                broadcastToast("FALSE UNO! +2 Cards Penalty");
+                if (G.isHost) hostDraw(G.myId, true);
+                else G.conns[0].send({
+                    type: 'falseUno',
+                    id: G.myId
+                });
+            } else {
+                G.unoCalled[G.myId] = true;
+                showUnoToast(me.name);
+                if (!G.isHost) G.conns[0].send({
+                    type: 'uno',
+                    id: G.myId,
+                    name: me.name
+                });
+            }
+        }
+
+        function showUnoToast(name) {
+            const toast = document.getElementById('unoToast');
+            toast.innerText = name.includes("!") ? name : `${name} CALLED UNO!`;
+            toast.style.transform = 'translateX(-50%) translateY(0px)';
+            document.getElementById('unoSound').play();
+            setTimeout(() => {
+                toast.style.transform = 'translateX(-50%) translateY(-120px)';
+            }, 2000);
+        }
+
+        function broadcastToast(msg) {
+            showUnoToast(msg);
+            if (G.isHost) G.conns.forEach(c => {
+                if (c.open) c.send({
+                    type: 'unoToast',
+                    name: msg
+                });
+            });
+        }
+
+        function updateLobbyUI() {
+            const list = document.getElementById('lobbyPlayers');
+            list.innerHTML = G.players.map(p => `<div style="padding:10px;border-bottom:1px solid #333;">• ${p.name}</div>`).join('');
+            if (G.isHost) {
+                document.getElementById('startBtn').style.display = 'block';
+                document.getElementById('startBtn').disabled = G.players.length < 2;
+            } else {
+                document.getElementById('waitingText').style.display = 'block';
+            }
+        }
+
+        function showLobby(code) {
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('lobbyScreen').style.display = 'flex';
+            document.getElementById('roomCode').innerText = code;
+            updateLobbyUI();
+        }
+    </script>
+</body>
+
+</html>
